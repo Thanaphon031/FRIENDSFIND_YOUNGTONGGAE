@@ -1,19 +1,12 @@
 package com.example.appfiendsfind;
 
-import android.app.Activity;
 import android.content.Intent;
-import android.net.Uri;
 import android.os.Bundle;
-import android.view.View;
-import android.widget.Toast;
-
-import androidx.activity.result.ActivityResultLauncher;
-import androidx.activity.result.contract.ActivityResultContracts;
+import android.util.Log;
+import android.view.View;import android.widget.Toast;
+import android.app.AlertDialog;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.core.graphics.Insets;
-import androidx.core.view.ViewCompat;
-import androidx.core.view.WindowInsetsCompat;
 
 import com.bumptech.glide.Glide;
 import com.example.appfiendsfind.databinding.ActivityHomeBinding;
@@ -25,24 +18,24 @@ import com.google.firebase.database.DatabaseReference;
 import com.google.firebase.database.FirebaseDatabase;
 import com.google.firebase.database.ValueEventListener;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+
 public class HomeActivity extends AppCompatActivity {
 
     private ActivityHomeBinding binding;
     private FirebaseAuth mAuth;
-    private DatabaseReference userDatabaseRef;
+    private DatabaseReference rootRef, usersRef, activityGroupsRef, userActivitiesRef;
+    private ValueEventListener currentActivityListener;
+    private String currentActivityId;
 
-    private final ActivityResultLauncher<Intent> activityResultLauncher = registerForActivityResult(
-            new ActivityResultContracts.StartActivityForResult(),
-            result -> {
-                if (result.getResultCode() == Activity.RESULT_OK && result.getData() != null) {
-                    Intent data = result.getData();
-                    String stadiumName = data.getStringExtra("SELECTED_STADIUM_NAME");
-                    String fullActivityInfo = data.getStringExtra("SELECTED_ACTIVITY_NAME");
-                    String stadiumImageName = data.getStringExtra("SELECTED_STADIUM_IMAGE_NAME");
-                    displaySelectedActivity(stadiumName, fullActivityInfo, stadiumImageName);
-                }
-            }
-    );
+    private ParticipantCardAdapter participantCardAdapter;
+    private List<ParticipantData> participantDataList;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -50,153 +43,276 @@ public class HomeActivity extends AppCompatActivity {
         binding = ActivityHomeBinding.inflate(getLayoutInflater());
         setContentView(binding.getRoot());
 
-        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main), (v, insets) -> {
-            Insets systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
-            v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom);
-            return insets;
-        });
-
         mAuth = FirebaseAuth.getInstance();
-        FirebaseUser currentUser = mAuth.getCurrentUser();
-
-        if (currentUser == null) {
+        if (mAuth.getCurrentUser() == null) {
             goToLoginActivity();
             return;
         }
 
-        userDatabaseRef = FirebaseDatabase.getInstance().getReference("Users").child(currentUser.getUid());
-        loadUserProfile();
+        initFirebase();
+        setupRecyclerView();
         setupClickListeners();
+
         binding.btnHome.setSelected(true);
+        // vvvvvvv [ ลบการเรียกใช้จาก onCreate ] vvvvvvv
+        // loadUserProfileHeader();
+        // loadUserJoinedActivity();
+        // ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
     }
 
+    // =========================================================================
+    // =====    หัวใจของการแก้ไข: ใช้ onResume() ในการโหลดข้อมูลใหม่    =====
+    // =========================================================================
     @Override
     protected void onResume() {
         super.onResume();
-        if (mAuth.getCurrentUser() != null) {
-            loadUserProfile();
-        }
+        // สั่งให้โหลดข้อมูลโปรไฟล์ส่วนหัวและข้อมูลกิจกรรมใหม่ทุกครั้งที่หน้านี้กลับมาแสดงผล
+        loadUserProfileHeader();
+        loadUserJoinedActivity();
+    }
+    // =========================================================================
+
+    private void initFirebase() {
+        rootRef = FirebaseDatabase.getInstance().getReference();
+        usersRef = rootRef.child("Users");
+        activityGroupsRef = rootRef.child("activity_groups");
+        userActivitiesRef = rootRef.child("user_activities");
     }
 
-    private void loadUserProfile() {
-        userDatabaseRef.addListenerForSingleValueEvent(new ValueEventListener() {
+    private void setupRecyclerView() {
+        participantDataList = new ArrayList<>();
+        participantCardAdapter = new ParticipantCardAdapter(this, participantDataList);
+        binding.rvParticipants.setAdapter(participantCardAdapter);
+        binding.rvParticipants.setNestedScrollingEnabled(false);
+    }
+
+    private void setupClickListeners() {
+        binding.btnHome.setOnClickListener(v -> {});
+        binding.btnActivities.setOnClickListener(v -> startActivity(new Intent(HomeActivity.this, ChooseActivity.class)));
+        binding.btnProfile.setOnClickListener(v -> startActivity(new Intent(HomeActivity.this, EditProfileActivity.class)));
+
+        binding.btnLeaveActivity.setOnClickListener(v -> {
+            new AlertDialog.Builder(this)
+                    .setTitle("ยืนยันการออกจากกิจกรรม")
+                    .setMessage("คุณแน่ใจหรือไม่ว่าต้องการออกจากกิจกรรมนี้?")
+                    .setPositiveButton("ยืนยัน", (dialog, which) -> leaveActivity())
+                    .setNegativeButton("ยกเลิก", null)
+                    .show();
+        });
+    }
+
+    private void leaveActivity() {
+        FirebaseUser currentUser = mAuth.getCurrentUser();
+        if (currentUser == null || currentActivityId == null || currentActivityId.isEmpty()) {
+            Toast.makeText(this, "ไม่พบข้อมูลกิจกรรมที่จะออก", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        String userId = currentUser.getUid();
+        Map<String, Object> updates = new HashMap<>();
+        updates.put("/user_activities/" + userId, null);
+        updates.put("/activity_groups/" + currentActivityId + "/participants/" + userId, null);
+
+        rootRef.updateChildren(updates).addOnCompleteListener(task -> {
+            if (task.isSuccessful()) {
+                Toast.makeText(this, "ออกจากกิจกรรมแล้ว", Toast.LENGTH_SHORT).show();
+            } else {
+                Toast.makeText(this, "เกิดข้อผิดพลาดในการออกจากกิจกรรม", Toast.LENGTH_SHORT).show();
+            }
+        });
+    }
+
+    private void loadUserJoinedActivity() {
+        FirebaseUser currentUser = mAuth.getCurrentUser();
+        if (currentUser == null) return;
+        String userId = currentUser.getUid();
+
+        // ใช้ addListenerForSingleValueEvent เพื่อป้องกันการโหลดซ้ำซ้อนเมื่อข้อมูลเปลี่ยนจากที่อื่น
+        userActivitiesRef.child(userId).addListenerForSingleValueEvent(new ValueEventListener() {
             @Override
             public void onDataChange(@NonNull DataSnapshot snapshot) {
-                if (snapshot.exists()) {
-                    String nickname = snapshot.child("nickname").getValue(String.class);
-                    String age = snapshot.child("age").getValue(String.class);
-                    String status = snapshot.child("status").getValue(String.class);
-                    String imageUriString = snapshot.child("imageUri").getValue(String.class);
+                if (currentActivityListener != null && currentActivityId != null) {
+                    activityGroupsRef.child(currentActivityId).removeEventListener(currentActivityListener);
+                }
 
-                    // --- ตั้งค่าข้อมูลที่ Header ---
-                    binding.tvNickname.setText(nickname != null ? nickname : "N/A");
-                    binding.tvAge.setText("อายุ: " + (age != null ? age : "N/A"));
-
-                    String majorOrOccupationText = "N/A";
-                    if ("Student".equals(status)) {
-                        String major = snapshot.child("major").getValue(String.class);
-                        majorOrOccupationText = (major != null && !major.isEmpty()) ? "สาขา: " + major : "สถานะ: นักเรียน";
-                    } else if ("General Public".equals(status)) {
-                        String occupation = snapshot.child("occupation").getValue(String.class);
-                        majorOrOccupationText = (occupation != null && !occupation.isEmpty()) ? "อาชีพ: " + occupation : "สถานะ: บุคคลทั่วไป";
+                if (snapshot.exists() && snapshot.getValue() != null) {
+                    currentActivityId = snapshot.getValue(String.class);
+                    if (currentActivityId != null && !currentActivityId.isEmpty()) {
+                        loadActivityGroupAndParticipants(currentActivityId);
+                    } else {
+                        showEmptyState();
                     }
-                    binding.tvMajorOccupation.setText(majorOrOccupationText);
-
-                    // --- ตั้งค่าข้อมูลโปรไฟล์ใน Card ที่ซ่อนไว้ (สำหรับแสดงผลทีหลัง) ---
-                    binding.tvNicknameInCard.setText(nickname);
-                    binding.tvAgeInCard.setText("อายุ: " + age);
-                    binding.tvMajorInCard.setText(majorOrOccupationText);
-
-                    // โหลดรูปโปรไฟล์ (ทั้ง Header และใน Card)
-                    if (imageUriString != null && !imageUriString.isEmpty()) {
-                        Uri imageUri = Uri.parse(imageUriString);
-                        Glide.with(HomeActivity.this).load(imageUri).placeholder(R.drawable.baseline_account_circle_24).error(R.drawable.baseline_account_circle_24).into(binding.imgProfile);
-                        Glide.with(HomeActivity.this).load(imageUri).placeholder(R.drawable.baseline_account_circle_24).error(R.drawable.baseline_account_circle_24).into(binding.imgProfileInCard);
-                    }
-
                 } else {
-                    Toast.makeText(HomeActivity.this, "ไม่พบข้อมูลโปรไฟล์ของคุณ", Toast.LENGTH_LONG).show();
-                    startActivity(new Intent(HomeActivity.this, CreateProfileActivity.class));
-                    finish();
+                    showEmptyState();
                 }
             }
 
             @Override
             public void onCancelled(@NonNull DatabaseError error) {
-                Toast.makeText(HomeActivity.this, "ไม่สามารถเชื่อมต่อฐานข้อมูลได้", Toast.LENGTH_SHORT).show();
+                Log.e("HomeActivity", "Cannot load user activity", error.toException());
+                showEmptyState();
             }
         });
     }
 
-    private void setupClickListeners() {
-        binding.btnHome.setOnClickListener(v -> {
-            binding.groupStadiumInfo.setVisibility(View.GONE);
-            binding.tvWelcomeHome.setVisibility(View.VISIBLE);
-        });
-
-        binding.btnActivities.setOnClickListener(v -> {
-            Intent intent = new Intent(HomeActivity.this, ChooseActivity.class);
-            activityResultLauncher.launch(intent);
-        });
-
-        binding.btnProfile.setOnClickListener(v -> {
-            Intent editProAct = new Intent(HomeActivity.this, EditProfileActivity.class);
-            startActivity(editProAct);
-        });
+    private void showEmptyState() {
+        binding.tvWelcomeHome.setVisibility(View.VISIBLE);
+        binding.activityScrollView.setVisibility(View.GONE);
     }
 
-    /**
-     * เมธอดสำหรับแสดงผลกิจกรรมที่ผู้ใช้เลือกในหน้า Home (ฉบับแก้ไขใหม่ทั้งหมด)
-     */
-    private void displaySelectedActivity(String stadiumName, String fullActivityInfo, String stadiumImageName) {
+    private void showActivityState() {
         binding.tvWelcomeHome.setVisibility(View.GONE);
-        binding.groupStadiumInfo.setVisibility(View.VISIBLE);
+        binding.activityScrollView.setVisibility(View.VISIBLE);
+    }
 
-        String activityName = "N/A";
-        String date = "N/A";
-        String time = "N/A";
-
-        if (fullActivityInfo != null && fullActivityInfo.contains(" (") && fullActivityInfo.endsWith(")")) {
-            activityName = fullActivityInfo.substring(0, fullActivityInfo.indexOf(" ("));
-            String dateTimePart = fullActivityInfo.substring(fullActivityInfo.indexOf("(") + 1, fullActivityInfo.length() - 1);
-            String[] dateTimeParts = dateTimePart.split(" ");
-            if (dateTimeParts.length == 2) {
-                String originalDate = dateTimeParts[0]; // "YYYY/MM/DD"
-                time = dateTimeParts[1] + " น.";
-
-                // ******** จุดที่แก้ไข: จัดเรียงวันที่ใหม่ ********
-                String[] dateParts = originalDate.split("/");
-                if (dateParts.length == 3) {
-                    // เรียงใหม่เป็น วัน/เดือน/ปี
-                    date = dateParts[2] + "/" + dateParts[1] + "/" + dateParts[0];
-                } else {
-                    date = originalDate; // หากรูปแบบผิดพลาด ให้แสดงแบบเดิม
+    private void loadActivityGroupAndParticipants(String activityGroupId) {
+        // ใช้ addListenerForSingleValueEvent เพื่อให้มั่นใจว่าโหลดข้อมูลแค่ครั้งเดียวต่อการเรียกใน onResume
+        currentActivityListener = activityGroupsRef.child(activityGroupId).addValueEventListener(new ValueEventListener() {
+            @Override
+            public void onDataChange(@NonNull DataSnapshot snapshot) {
+                if (!snapshot.exists()) {
+                    showEmptyState();
+                    return;
                 }
-                // ***********************************************
 
+                showActivityState();
+
+                String stadiumName = snapshot.child("stadiumName").getValue(String.class);
+                String activityName = snapshot.child("activityName").getValue(String.class);
+                String stadiumImageName = snapshot.child("stadiumImageName").getValue(String.class);
+                String activityDate = snapshot.child("activityDate").getValue(String.class);
+
+                binding.tvSelectedStadiumName.setText(stadiumName);
+                if (stadiumImageName != null) {
+                    int imageResId = getResources().getIdentifier(stadiumImageName, "drawable", getPackageName());
+                    binding.imgSelectedStadium.setImageResource(imageResId != 0 ? imageResId : R.drawable.logomain);
+                }
+
+                DataSnapshot participantsNode = snapshot.child("participants");
+
+                if (!participantsNode.exists() || !participantsNode.hasChildren()) {
+                    participantDataList.clear(); // ล้างข้อมูลเก่า
+                    participantCardAdapter.notifyDataSetChanged();
+                    binding.btnLeaveActivity.setVisibility(View.VISIBLE); // ยังคงแสดงปุ่มออก แม้ไม่มีคนอื่น
+                    return;
+                }
+
+                binding.btnLeaveActivity.setVisibility(View.VISIBLE);
+
+                List<DataSnapshot> sortedParticipantSnapshots = new ArrayList<>();
+                for (DataSnapshot participantSnap : participantsNode.getChildren()) {
+                    sortedParticipantSnapshots.add(participantSnap);
+                }
+
+                Collections.sort(sortedParticipantSnapshots, Comparator.comparing(snap -> {
+                    String time = snap.child("selectedTime").getValue(String.class);
+                    return time != null ? time : "";
+                }));
+
+                int participantCount = sortedParticipantSnapshots.size();
+                final Map<String, User> loadedUsers = new HashMap<>();
+                final CountDownLatch latch = new CountDownLatch(participantCount);
+
+                for (DataSnapshot participantSnap : sortedParticipantSnapshots) {
+                    String userId = participantSnap.getKey();
+                    if (userId == null) {
+                        latch.countDown();
+                        continue;
+                    }
+                    usersRef.child(userId).addListenerForSingleValueEvent(new ValueEventListener() {
+                        @Override
+                        public void onDataChange(@NonNull DataSnapshot userSnapshot) {
+                            if (userSnapshot.exists()) {
+                                User user = userSnapshot.getValue(User.class);
+
+                                if (user != null) {
+                                    loadedUsers.put(userId, user);
+                                }
+                            }
+                            latch.countDown();
+                        }
+
+                        @Override
+                        public void onCancelled(@NonNull DatabaseError error) {
+                            latch.countDown();
+                        }
+                    });
+                }
+
+                new Thread(() -> {
+                    try {
+                        latch.await();
+                        runOnUiThread(() -> {
+                            participantDataList.clear();
+                            for (DataSnapshot finalSnap : sortedParticipantSnapshots) {
+                                String userId = finalSnap.getKey();
+                                if (userId != null && loadedUsers.containsKey(userId)) {
+                                    User user = loadedUsers.get(userId);
+                                    String selectedTime = finalSnap.child("selectedTime").getValue(String.class);
+                                    participantDataList.add(new ParticipantData(stadiumName, activityName, activityDate, selectedTime, user, stadiumImageName));
+                                }
+                            }
+                            participantCardAdapter.notifyDataSetChanged();
+                        });
+                    } catch (InterruptedException e) {
+                        Log.e("HomeActivity", "Latch await interrupted", e);
+                    }
+                }).start();
             }
-        } else {
-            activityName = fullActivityInfo;
-        }
 
-        binding.tvSelectedStadiumName.setText(stadiumName);
-        binding.tvActivityNameInCard.setText(activityName);
-        binding.tvDateInCard.setText(date); // ตั้งค่าวันที่ด้วยรูปแบบใหม่
-        binding.tvTimeInCard.setText(time);
+            @Override
+            public void onCancelled(@NonNull DatabaseError error) {
+                Log.e("HomeActivity", "Cannot load activity group", error.toException());
+                showEmptyState();
+            }
+        });
+    }
 
-        int imageResId = getResources().getIdentifier(stadiumImageName, "drawable", getPackageName());
-        if (imageResId != 0) {
-            Glide.with(this).load(imageResId).into(binding.imgSelectedStadium);
-        } else {
-            binding.imgSelectedStadium.setImageResource(R.drawable.logomain);
-        }
+    private void loadUserProfileHeader() {
+        FirebaseUser currentUser = mAuth.getCurrentUser();
+        if (currentUser == null) return;
+        String userId = currentUser.getUid();
+
+        // ใช้ addListenerForSingleValueEvent เพื่อให้มั่นใจว่าโหลดข้อมูลแค่ครั้งเดียวต่อการเรียกใน onResume
+        usersRef.child(userId).addListenerForSingleValueEvent(new ValueEventListener() {
+            @Override
+            public void onDataChange(@NonNull DataSnapshot snapshot) {
+                if (snapshot.exists()) {
+                    User user = snapshot.getValue(User.class);
+                    if (user == null) return;
+                    binding.tvNickname.setText(user.getNickname());
+                    binding.tvAge.setText("อายุ: " + user.getAge());
+                    Glide.with(HomeActivity.this)
+                            .load(user.getImageUri())
+                            .circleCrop()
+                            .placeholder(R.drawable.baseline_account_circle_24)
+                            .error(R.drawable.baseline_account_circle_24)
+                            .into(binding.imgProfile);
+
+                    String statusText;
+                    if ("Student".equals(user.getStatus())) {
+                        statusText = "สาขา: " + user.getMajor();
+                    } else if ("General Public".equals(user.getStatus())) {
+                        statusText = "สถานะ: " + user.getOccupation();
+                    } else {
+                        statusText = "สถานะ: ไม่ระบุ";
+                    }
+                    binding.tvMajorOccupation.setText(statusText);
+                } else {
+                    // ถ้าไม่มีข้อมูลโปรไฟล์ ให้ไปหน้าสร้างโปรไฟล์
+                    startActivity(new Intent(HomeActivity.this, CreateProfileActivity.class));
+                    finish();
+                }
+            }
+            @Override
+            public void onCancelled(@NonNull DatabaseError error) {
+                Toast.makeText(HomeActivity.this, "ไม่สามารถโหลดข้อมูลโปรไฟล์ได้", Toast.LENGTH_SHORT).show();
+            }
+        });
     }
 
     private void goToLoginActivity() {
-        Toast.makeText(this, "เซสชันหมดอายุ กรุณาเข้าสู่ระบบอีกครั้ง", Toast.LENGTH_LONG).show();
-        Intent intent = new Intent(HomeActivity.this, LoginActivity.class);
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
-        startActivity(intent);
+        startActivity(new Intent(this, LoginActivity.class));
         finish();
     }
 }

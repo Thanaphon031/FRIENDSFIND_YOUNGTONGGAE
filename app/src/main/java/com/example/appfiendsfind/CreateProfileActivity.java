@@ -1,5 +1,6 @@
 package com.example.appfiendsfind;
 
+import android.app.ProgressDialog;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
@@ -10,7 +11,6 @@ import android.widget.Toast;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
-import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.example.appfiendsfind.databinding.ActivityCreateProfileBinding;
@@ -19,33 +19,23 @@ import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.database.DatabaseReference;
 import com.google.firebase.database.FirebaseDatabase;
 
-import org.json.JSONException;
-import org.json.JSONObject;
-
+// --- Import ที่จำเป็นสำหรับ Cloudinary v2 ---
+import com.cloudinary.Cloudinary;
+import com.cloudinary.utils.ObjectUtils;
 import java.io.ByteArrayOutputStream;
-import java.io.IOException;
 import java.io.InputStream;
+// --- สิ้นสุด Import ---
+
 import java.util.HashMap;
 import java.util.Map;
 
-import okhttp3.Call;
-import okhttp3.Callback;
-import okhttp3.MediaType;
-import okhttp3.MultipartBody;
-import okhttp3.OkHttpClient;
-import okhttp3.Request;
-import okhttp3.RequestBody;
-import okhttp3.Response;
-
 public class CreateProfileActivity extends AppCompatActivity {
-
-    // API Key ของคุณที่ใส่ไว้ถูกต้องแล้ว
-    private static final String IMGBB_API_KEY = "e42cacd8b5e4e62de99a22a333a2abee";
 
     private ActivityCreateProfileBinding binding;
     private FirebaseAuth mAuth;
     private DatabaseReference userDatabaseRef;
     private Uri imageUri;
+    private ProgressDialog progressDialog;
 
     private final ActivityResultLauncher<Intent> activityResultLauncher = registerForActivityResult(
             new ActivityResultContracts.StartActivityForResult(),
@@ -69,6 +59,10 @@ public class CreateProfileActivity extends AppCompatActivity {
             goToLogin();
             return;
         }
+
+        progressDialog = new ProgressDialog(this);
+        progressDialog.setTitle("กำลังสร้างโปรไฟล์");
+        progressDialog.setCancelable(false);
 
         userDatabaseRef = FirebaseDatabase.getInstance().getReference("Users").child(currentUser.getUid());
         setupListeners();
@@ -106,153 +100,100 @@ public class CreateProfileActivity extends AppCompatActivity {
         }
 
         binding.createButton.setEnabled(false);
-        Toast.makeText(this, "กำลังบันทึกข้อมูล...", Toast.LENGTH_SHORT).show();
+        progressDialog.setMessage("กำลังเตรียมข้อมูล...");
+        progressDialog.show();
 
         if (imageUri != null) {
-            // ถ้ามีรูป ให้เรียกอัปโหลดไปที่ ImgBB
-            uploadToImgBB(imageUri);
+            uploadToCloudinary(imageUri);
         } else {
-            // ไม่มีรูป ก็บันทึกข้อมูลเลย
             saveProfileData(null);
         }
     }
 
-    // =================================================================================
-    // ===== จุดที่แก้ไขใหม่ทั้งหมดอยู่ตรงนี้ (เมธอด uploadToImgBB และ getBytesFromUri) =====
-    // =================================================================================
+    // ฟังก์ชันอัปโหลด Cloudinary ไม่มีการเปลี่ยนแปลง
+    private void uploadToCloudinary(Uri imageUri) {
+        progressDialog.setMessage("กำลังอัปโหลดรูปภาพ...");
+        new Thread(() -> {
+            try {
+                Map<String, String> config = new HashMap<>();
+                config.put("cloud_name", "dnzvpzilv");
+                config.put("api_key", "462284181612454");
+                config.put("api_secret", "OxVgtkKN6bmDCJOE9nGrerrUPiY");
 
-    /**
-     * อัปโหลดรูปภาพไปยัง ImgBB โดยใช้วิธีที่ถูกต้องสำหรับ Android ทุกเวอร์ชัน
-     * @param uri Uri ของรูปภาพที่ผู้ใช้เลือก
-     */
-    private void uploadToImgBB(Uri uri) {
-        try {
-            // 1. อ่านข้อมูลรูปภาพ (byte array) โดยตรงจาก Uri ไม่ต้องหา Path จริง
-            byte[] imageData = getBytesFromUri(uri);
-            if (imageData == null) {
-                throw new IOException("ไม่สามารถอ่านข้อมูลรูปภาพได้");
+                Cloudinary cloudinary = new Cloudinary(config);
+                InputStream inputStream = getContentResolver().openInputStream(imageUri);
+                ByteArrayOutputStream byteStream = new ByteArrayOutputStream();
+                byte[] buffer = new byte[1024];
+                int bytesRead;
+                while ((bytesRead = inputStream.read(buffer)) != -1) {
+                    byteStream.write(buffer, 0, bytesRead);
+                }
+                byte[] imageBytes = byteStream.toByteArray();
+                Map uploadResult = cloudinary.uploader().upload(imageBytes, ObjectUtils.emptyMap());
+                String uploadedImageUrl = (String) uploadResult.get("secure_url");
+                Log.d("Cloudinary", "Upload Success! URL: " + uploadedImageUrl);
+                runOnUiThread(() -> saveProfileData(uploadedImageUrl));
+            } catch (Exception e) {
+                e.printStackTrace();
+                runOnUiThread(() -> {
+                    progressDialog.dismiss();
+                    binding.createButton.setEnabled(true);
+                    Toast.makeText(CreateProfileActivity.this, "เกิดข้อผิดพลาดในการอัปโหลด: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                });
             }
-
-            // 2. สร้าง RequestBody จาก byte array ที่อ่านมาได้
-            RequestBody imageRequestBody = RequestBody.create(imageData, MediaType.parse("image/jpeg"));
-
-            // 3. สร้าง Multipart Body เพื่อส่งไฟล์ไปยัง API
-            RequestBody requestBody = new MultipartBody.Builder()
-                    .setType(MultipartBody.FORM)
-                    .addFormDataPart("key", IMGBB_API_KEY)
-                    .addFormDataPart("image", "image.jpg", imageRequestBody) // ส่งข้อมูลรูปภาพโดยตรง
-                    .build();
-
-            // 4. สร้าง Request และส่งไปที่ Server
-            OkHttpClient client = new OkHttpClient();
-            Request request = new Request.Builder()
-                    .url("https://api.imgbb.com/1/upload")
-                    .post(requestBody)
-                    .build();
-
-            // 5. จัดการผลลัพธ์ที่ได้จาก Server
-            client.newCall(request).enqueue(new Callback() {
-                @Override
-                public void onFailure(@NonNull Call call, @NonNull IOException e) {
-                    runOnUiThread(() -> {
-                        Toast.makeText(CreateProfileActivity.this, "อัปโหลดรูปภาพล้มเหลว: " + e.getMessage(), Toast.LENGTH_LONG).show();
-                        binding.createButton.setEnabled(true);
-                    });
-                }
-
-                @Override
-                public void onResponse(@NonNull Call call, @NonNull Response response) throws IOException {
-                    final String responseBody = response.body().string();
-                    if (response.isSuccessful()) {
-                        try {
-                            JSONObject json = new JSONObject(responseBody);
-                            // เช็คว่า API ส่งผลสำเร็จกลับมาจริงๆ
-                            if (json.getBoolean("success")) {
-                                String imageUrl = json.getJSONObject("data").getString("url");
-                                runOnUiThread(() -> saveProfileData(imageUrl));
-                            } else {
-                                // กรณี API key ผิด หรือมีปัญหาอื่นๆ จากฝั่ง ImgBB
-                                String errorMessage = json.getJSONObject("error").getString("message");
-                                runOnUiThread(() -> {
-                                    Toast.makeText(CreateProfileActivity.this, "ImgBB Error: " + errorMessage, Toast.LENGTH_LONG).show();
-                                    binding.createButton.setEnabled(true);
-                                });
-                            }
-                        } catch (JSONException e) {
-                            runOnUiThread(() -> {
-                                Toast.makeText(CreateProfileActivity.this, "เกิดข้อผิดพลาดในการอ่านข้อมูลรูปภาพ", Toast.LENGTH_LONG).show();
-                                binding.createButton.setEnabled(true);
-                            });
-                        }
-                    } else {
-                        // กรณี Server Error (เช่น 404, 500)
-                        runOnUiThread(() -> {
-                            Toast.makeText(CreateProfileActivity.this, "อัปโหลดรูปภาพไม่สำเร็จ (Server Error: " + response.code() + ")", Toast.LENGTH_LONG).show();
-                            binding.createButton.setEnabled(true);
-                        });
-                    }
-                }
-            });
-
-        } catch (IOException e) {
-            // ดักจับ Error จากการอ่านไฟล์ (เช่น ไม่มี Permission)
-            runOnUiThread(() -> {
-                Toast.makeText(CreateProfileActivity.this, "เกิดข้อผิดพลาดในการเข้าถึงไฟล์: " + e.getMessage(), Toast.LENGTH_LONG).show();
-                binding.createButton.setEnabled(true);
-            });
-        }
-    }
-
-    /**
-     * เมธอดเสริมสำหรับแปลง Uri เป็น byte array โดยตรง (วิธีที่ถูกต้องและทันสมัย)
-     * @param uri Uri ของไฟล์
-     * @return ข้อมูลไฟล์ในรูปแบบ byte array
-     * @throws IOException หากไม่สามารถเปิดหรืออ่านไฟล์ได้
-     */
-    private byte[] getBytesFromUri(Uri uri) throws IOException {
-        InputStream inputStream = getContentResolver().openInputStream(uri);
-        ByteArrayOutputStream byteBuffer = new ByteArrayOutputStream();
-        int bufferSize = 1024;
-        byte[] buffer = new byte[bufferSize];
-        int len;
-        while ((len = inputStream.read(buffer)) != -1) {
-            byteBuffer.write(buffer, 0, len);
-        }
-        return byteBuffer.toByteArray();
+        }).start();
     }
 
 
-    // =================================================================================
-    // ===== โค้ดส่วนที่เหลือเหมือนเดิมทุกอย่าง ไม่ต้องแก้ไข =====
-    // =================================================================================
+    // =====================================================================
+    // =====      ฟังก์ชัน saveProfileData ที่แก้ไขแล้ว 100% ถูกต้อง     =====
+    // =====================================================================
+    private void saveProfileData(String imageFileUrl) {
+        progressDialog.setMessage("กำลังบันทึกข้อมูล...");
 
-    private void saveProfileData(String imageUrl) {
         String nickname = binding.nicknameLabel.getText().toString().trim();
         String age = binding.ageLabel.getText().toString().trim();
         RadioButton selectedGender = findViewById(binding.genderRadioGroup.getCheckedRadioButtonId());
         String gender = selectedGender.getText().toString();
-        RadioButton selectedStatus = findViewById(binding.statusRadioGroup.getCheckedRadioButtonId());
-        String status = selectedStatus.getText().toString();
-        String major = binding.majorLabel.getText().toString().trim();
-        String occupation = binding.occupationLabel.getText().toString().trim();
 
+        // --- ส่วนแก้ไขที่ 1: การดึงและแปลงข้อมูลสถานะ (Status) ---
+        int selectedStatusId = binding.statusRadioGroup.getCheckedRadioButtonId();
+        String statusToSave; // ตัวแปรสำหรับเก็บค่าภาษาอังกฤษที่จะบันทึก
+        String major = "";
+        String occupation = "";
+
+        // เช็คจาก ID ของปุ่ม ไม่ใช่จากข้อความ
+        if (selectedStatusId == R.id.student_button) {
+            statusToSave = "Student"; // <-- บันทึกเป็นภาษาอังกฤษ
+            major = binding.majorLabel.getText().toString().trim();
+        } else if (selectedStatusId == R.id.generalpublic_button) {
+            statusToSave = "General Public"; // <-- บันทึกเป็นภาษาอังกฤษ
+            occupation = binding.occupationLabel.getText().toString().trim();
+        } else {
+            statusToSave = "ไม่ระบุ"; // กรณีสำรอง
+        }
+
+        // --- ส่วนแก้ไขที่ 2: การสร้าง Map เพื่อบันทึกข้อมูล ---
         Map<String, Object> profileUpdates = new HashMap<>();
         profileUpdates.put("nickname", nickname);
         profileUpdates.put("age", age);
         profileUpdates.put("gender", gender);
-        profileUpdates.put("status", status);
+        profileUpdates.put("status", statusToSave); // <-- ใช้ค่าภาษาอังกฤษที่แปลงแล้ว
 
-        if (imageUrl != null) {
-            profileUpdates.put("imageUri", imageUrl);
+        // --- ส่วนแก้ไขที่ 3: ใช้ Key "imageUri" ให้ตรงกับหน้าอื่น ---
+        if (imageFileUrl != null) {
+            profileUpdates.put("imageUri", imageFileUrl); // <--- แก้ Key เป็น "imageUri"
+        } else {
+            profileUpdates.put("imageUri", ""); // ใส่ค่าว่างถ้าไม่มีรูป
         }
 
-        if (status.equals("Student") && !major.isEmpty()) {
-            profileUpdates.put("major", major);
-        } else if (status.equals("General Public") && !occupation.isEmpty()) {
-            profileUpdates.put("occupation", occupation);
-        }
+        // บันทึก major และ occupation ให้ถูกต้อง
+        profileUpdates.put("major", major);
+        profileUpdates.put("occupation", occupation);
 
+        // --- ส่วนที่ 4: การบันทึกข้อมูลลง Firebase ---
         userDatabaseRef.updateChildren(profileUpdates).addOnCompleteListener(task -> {
+            progressDialog.dismiss();
             if (task.isSuccessful()) {
                 Toast.makeText(this, "สร้างโปรไฟล์สำเร็จ!", Toast.LENGTH_SHORT).show();
                 Intent intent = new Intent(this, HomeActivity.class);

@@ -39,20 +39,30 @@ dependencies {
 
     implementation(libs.appcompat)
     implementation(libs.material)
-    implementation(libs.activity)
-//    implementation("com.google.android.material:material:1.x.x")
-//    implementation("androidx.cardview:cardview:1.0.0")
+    implementation("androidx.activity:activity:1.9.0")
     implementation(libs.constraintlayout)
-    implementation(libs.cardview)
+
+    // vvvvvvvvvvvvvvvvvv จุดแก้ไขสำคัญที่สุด vvvvvvvvvvvvvvvvvv
+    // implementation(libs.cardview) // <--- ลบ หรือ คอมเมนต์บรรทัดนี้ออกไปเลย
+    // ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
     testImplementation(libs.junit)
     androidTestImplementation(libs.ext.junit)
     androidTestImplementation(libs.espresso.core)
 
-    implementation(platform("com.google.firebase:firebase-bom:34.3.0"))
+    // --- Firebase ---
+    implementation(platform("com.google.firebase:firebase-bom:33.1.1"))
     implementation("com.google.firebase:firebase-auth")
     implementation("com.google.firebase:firebase-database")
-    implementation("com.google.firebase:firebase-storage")
+
+    // --- Image Loading ---
     implementation("com.github.bumptech.glide:glide:4.16.0")
     annotationProcessor("com.github.bumptech.glide:compiler:4.16.0")
+
+    // --- Networking ---
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+
+    // --- Cloudinary Library ---
+    implementation("com.cloudinary:cloudinary-android:2.4.0")
+
 }

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ไฟล์นี้จะสร้างพื้นหลังรูปวงกลม ที่มีเอฟเฟกต์ ripple ตอนกด -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="?android:attr/colorControlHighlight"> <!-- สีของเอฟเฟกต์ตอนกด -->
+    <item>
+        <shape android:shape="oval">
+            <!-- สีพื้นหลังของปุ่ม เป็นสีแดงโปร่งแสง -->
+            <solid android:color="#B3FF0000" />
+        </shape>
+    </item>
+</ripple>

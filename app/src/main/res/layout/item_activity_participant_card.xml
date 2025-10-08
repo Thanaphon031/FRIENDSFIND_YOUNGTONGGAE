@@ -1,0 +1,144 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.cardview.widget.CardView
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="8dp"
+    android:layout_marginBottom="8dp"
+    app:cardCornerRadius="12dp"
+    app:cardElevation="4dp"
+    app:cardBackgroundColor="#E8F5E9">
+
+    <androidx.constraintlayout.widget.ConstraintLayout
+        android:id="@+id/card_content_layout"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingTop="12dp"
+        android:paddingBottom="16dp"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp">
+
+        <!-- Layout ฝั่งซ้าย (User) -->
+        <LinearLayout
+            android:id="@+id/user_info_layout"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:gravity="center_horizontal"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent"
+            app:layout_constraintEnd_toStartOf="@id/activity_info_layout"
+            app:layout_constraintHorizontal_weight="1">
+
+            <com.google.android.material.imageview.ShapeableImageView
+                android:id="@+id/imgProfileInCard"
+                android:layout_width="50dp"
+                android:layout_height="50dp"
+                android:scaleType="centerCrop"
+                app:shapeAppearanceOverlay="@style/CircularShape"
+                tools:src="@drawable/baseline_account_circle_24" />
+
+            <TextView
+                android:id="@+id/tvNicknameInCard"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:textColor="@color/dark_green_frame"
+                android:textSize="14sp"
+                android:textStyle="bold"
+                android:ellipsize="end"
+                android:maxLines="1"
+                tools:text="ชื่อเล่นที่ยาวมากๆ" />
+
+            <TextView
+                android:id="@+id/tvAgeInCard"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textSize="12sp"
+                android:textColor="@android:color/black"
+                tools:text="อายุ: 21" />
+
+            <TextView
+                android:id="@+id/tvMajorInCard"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textSize="12sp"
+                android:textColor="@android:color/black"
+                android:ellipsize="end"
+                android:maxLines="2"
+                android:gravity="center"
+                tools:text="สาขา: วิศวกรรมคอมพิวเตอร์ที่ยาวสุดๆ" />
+        </LinearLayout>
+
+        <!-- Layout ฝั่งขวา (Activity) -->
+        <LinearLayout
+            android:id="@+id/activity_info_layout"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:layout_marginStart="16dp"
+            app:layout_constraintStart_toEndOf="@id/user_info_layout"
+            app:layout_constraintTop_toTopOf="@id/user_info_layout"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintHorizontal_weight="1.2">
+
+            <GridLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:columnCount="2"
+                android:useDefaultMargins="true">
+
+                <!-- แถวที่ 1: กิจกรรม -->
+                <TextView
+                    android:text="กิจกรรม:"
+                    android:layout_gravity="start"
+                    android:textStyle="bold"
+                    android:textColor="@android:color/black"
+                    android:textSize="14sp"/>
+                <TextView
+                    android:id="@+id/tvActivityNameInCard"
+                    android:layout_width="0dp"
+                    android:layout_columnWeight="1"
+                    android:layout_gravity="fill_horizontal"
+                    android:textColor="@android:color/black"
+                    android:textSize="14sp"
+                    tools:text="วอลเลย์บอล" />
+
+                <!-- แถวที่ 2: วันที่ -->
+                <TextView
+                    android:text="วันที่:"
+                    android:layout_gravity="start"
+                    android:textStyle="bold"
+                    android:textColor="@android:color/black"
+                    android:textSize="14sp"/>
+                <TextView
+                    android:id="@+id/tvDateInCard"
+                    android:layout_width="0dp"
+                    android:layout_columnWeight="1"
+                    android:layout_gravity="fill_horizontal"
+                    android:textColor="@android:color/black"
+                    android:textSize="14sp"
+                    tools:text="26/10/2024" />
+
+                <!-- แถวที่ 3: เวลา -->
+                <TextView
+                    android:text="เวลา:"
+                    android:layout_gravity="start"
+                    android:textStyle="bold"
+                    android:textColor="@android:color/black"
+                    android:textSize="14sp"/>
+                <TextView
+                    android:id="@+id/tvTimeInCard"
+                    android:layout_width="0dp"
+                    android:layout_columnWeight="1"
+                    android:layout_gravity="fill_horizontal"
+                    android:textColor="@android:color/black"
+                    android:textSize="14sp"
+                    tools:text="18:00 น." />
+            </GridLayout>
+        </LinearLayout>
+
+    </androidx.constraintlayout.widget.ConstraintLayout>
+</androidx.cardview.widget.CardView>

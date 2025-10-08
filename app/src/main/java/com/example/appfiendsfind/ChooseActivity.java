@@ -1,20 +1,10 @@
 package com.example.appfiendsfind;
 
-import android.app.Activity;
 import android.content.Intent;
 import android.os.Bundle;
-import android.util.Log;
-import android.view.View;
 import android.widget.Toast;
-
-import androidx.activity.EdgeToEdge;
-import androidx.activity.result.ActivityResultLauncher;
-import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.core.graphics.Insets;
-import androidx.core.view.ViewCompat;
-import androidx.core.view.WindowInsetsCompat;
 
 import com.bumptech.glide.Glide;
 import com.example.appfiendsfind.databinding.ActivityChooseBinding;
@@ -30,86 +20,75 @@ public class ChooseActivity extends AppCompatActivity {
 
     private ActivityChooseBinding binding;
     private FirebaseAuth mAuth;
-    private DatabaseReference mDatabase;
-
-    // 1. สร้าง Launcher เพื่อรอรับข้อมูลกลับมาจากหน้า Stadiums
-    private final ActivityResultLauncher<Intent> stadiumActivityLauncher = registerForActivityResult(
-            new ActivityResultContracts.StartActivityForResult(),
-            result -> {
-                // ตรวจสอบว่าผลลัพธ์ที่ได้กลับมานั้นสมบูรณ์
-                if (result.getResultCode() == Activity.RESULT_OK && result.getData() != null) {
-                    // เมื่อได้ข้อมูลจากหน้า Stadium แล้ว ให้ส่งข้อมูลนั้นกลับไปให้ HomeActivity ทันที
-                    Intent resultData = result.getData();
-                    setResult(Activity.RESULT_OK, resultData);
-                    finish(); // ปิดหน้า ChooseActivity เพื่อกลับไปที่ HomeActivity
-                }
-            }
-    );
+    private DatabaseReference userRef; // ประกาศ userRef ไว้ที่นี่เพื่อใช้ร่วมกัน
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        EdgeToEdge.enable(this);
-
         binding = ActivityChooseBinding.inflate(getLayoutInflater());
         setContentView(binding.getRoot());
 
-        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main), (v, insets) -> {
-            Insets systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
-            v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom);
-            return insets;
-        });
-
         mAuth = FirebaseAuth.getInstance();
-        mDatabase = FirebaseDatabase.getInstance().getReference();
+        FirebaseUser currentUser = mAuth.getCurrentUser();
 
-        // ตรวจสอบสถานะการล็อกอิน ถ้ายังไม่ล็อกอิน ให้ไปหน้า Login
-        if (mAuth.getCurrentUser() == null) {
+        if (currentUser == null) {
             goToLoginActivity();
             return;
         }
 
-        loadUserProfile();
-        setupClickListeners();
+        // กำหนด userRef ที่นี่ครั้งเดียว
+        userRef = FirebaseDatabase.getInstance().getReference("Users").child(currentUser.getUid());
 
-        // ตั้งค่าให้ปุ่ม "กิจกรรม" ถูกเลือกเป็นค่าเริ่มต้น
+        setupClickListeners();
         binding.btnActivities.setSelected(true);
     }
 
+    // vvvvvvvvvvvvvvvv [ หัวใจของการแก้ไขอยู่ตรงนี้ ] vvvvvvvvvvvvvvvv
+    @Override
+    protected void onResume() {
+        super.onResume();
+        // สั่งให้โหลดข้อมูลโปรไฟล์ทุกครั้งที่หน้านี้กลับมาแสดงผล
+        loadUserProfile();
+    }
+    // ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
     private void loadUserProfile() {
-        String userId = mAuth.getCurrentUser().getUid();
-        mDatabase.child("Users").child(userId).addListenerForSingleValueEvent(new ValueEventListener() {
+        // ใช้ addListenerForSingleValueEvent เพื่อให้มั่นใจว่าโหลดข้อมูลแค่ครั้งเดียวต่อการเรียก
+        userRef.addListenerForSingleValueEvent(new ValueEventListener() {
             @Override
             public void onDataChange(@NonNull DataSnapshot dataSnapshot) {
                 if (dataSnapshot.exists()) {
-                    String nickname = dataSnapshot.child("nickname").getValue(String.class);
-                    String age = dataSnapshot.child("age").getValue(String.class);
-                    String status = dataSnapshot.child("status").getValue(String.class);
-                    String imageUriString = dataSnapshot.child("imageUri").getValue(String.class);
+                    User user = dataSnapshot.getValue(User.class);
+                    if (user == null) return;
 
-                    binding.tvNickname.setText(nickname != null ? nickname : "N/A");
-                    binding.tvAge.setText("Age: " + (age != null ? age : "N/A"));
+                    // อัปเดต UI ด้วยข้อมูลล่าสุด
+                    binding.tvNickname.setText(user.getNickname());
 
-                    if ("Student".equals(status)){
-                        String major = dataSnapshot.child("major").getValue(String.class);
-                        binding.tvMajorOccupation.setText(major != null && !major.isEmpty() ? "Major: " + major : "Status: Student");
-                    } else if ("General Public".equals(status)){
-                        String occupation = dataSnapshot.child("occupation").getValue(String.class);
-                        binding.tvMajorOccupation.setText(occupation != null && !occupation.isEmpty() ? "Occupation: " + occupation : "Status: General Public");
+                    // ตรวจสอบข้อมูลอายุก่อนแสดงผล
+                    if (user.getAge() != null && !user.getAge().isEmpty()) {
+                        binding.tvAge.setText("อายุ: " + user.getAge());
                     } else {
-                        binding.tvMajorOccupation.setText(status != null ? status : "N/A");
+                        binding.tvAge.setText("อายุ: ไม่ระบุ");
                     }
 
-                    if (imageUriString != null && !imageUriString.isEmpty()) {
-                        Glide.with(ChooseActivity.this)
-                                .load(imageUriString)
-                                .placeholder(R.drawable.baseline_account_circle_24)
-                                .error(R.drawable.baseline_account_circle_24)
-                                .into(binding.imgProfile);
+                    // แสดงสถานะและสาขา/อาชีพ
+                    String statusText;
+                    if ("Student".equals(user.getStatus())) {
+                        statusText = "สถานะ: " + user.getMajor();
+                    } else if ("General Public".equals(user.getStatus())) {
+                        statusText = "สถานะ: " + user.getOccupation();
                     } else {
-                        binding.imgProfile.setImageResource(R.drawable.baseline_account_circle_24);
+                        statusText = "สถานะ: ไม่ระบุ";
                     }
+                    binding.tvMajorOccupation.setText(statusText);
 
+                    // โหลดรูปโปรไฟล์
+                    Glide.with(ChooseActivity.this)
+                            .load(user.getImageUri())
+                            .circleCrop()
+                            .placeholder(R.drawable.baseline_account_circle_24)
+                            .error(R.drawable.baseline_account_circle_24)
+                            .into(binding.imgProfile);
                 } else {
                     Toast.makeText(ChooseActivity.this, "ไม่พบข้อมูลโปรไฟล์", Toast.LENGTH_SHORT).show();
                 }
@@ -117,47 +96,24 @@ public class ChooseActivity extends AppCompatActivity {
 
             @Override
             public void onCancelled(@NonNull DatabaseError databaseError) {
-                Toast.makeText(ChooseActivity.this, "ไม่สามารถเชื่อมต่อฐานข้อมูลได้", Toast.LENGTH_SHORT).show();
+                Toast.makeText(ChooseActivity.this, "ไม่สามารถโหลดข้อมูลโปรไฟล์ได้: " + databaseError.getMessage(), Toast.LENGTH_SHORT).show();
             }
         });
     }
 
     private void setupClickListeners() {
-        // ปุ่ม Bottom Bar
-        binding.btnHome.setOnClickListener(v -> {
-            finish(); // ปิดหน้านี้เพื่อกลับไปหน้า Home เฉยๆ
-        });
-
-        binding.btnActivities.setOnClickListener(v -> {
-            // ไม่ต้องทำอะไร
-        });
-
+        // ปุ่ม Bottom bar
+        binding.btnHome.setOnClickListener(v -> finish());
+        binding.btnActivities.setOnClickListener(v -> {});
         binding.btnProfile.setOnClickListener(v -> {
-            Intent intent = new Intent(ChooseActivity.this, EditProfileActivity.class);
-            startActivity(intent);
+            startActivity(new Intent(ChooseActivity.this, EditProfileActivity.class));
         });
 
-        // 2. ******** จุดที่แก้ไข ********
-        // เปลี่ยนจากการเปิด Activity ธรรมดาเป็นการใช้ Launcher
-        binding.cardStadium1.setOnClickListener(v -> {
-            Intent intent = new Intent(ChooseActivity.this, StadiumActivity1.class);
-            stadiumActivityLauncher.launch(intent);
-        });
-
-        binding.cardStadium2.setOnClickListener(v -> {
-            Intent intent = new Intent(ChooseActivity.this, StadiumActivity2.class);
-            stadiumActivityLauncher.launch(intent);
-        });
-
-        binding.cardStadiumBlack.setOnClickListener(v -> {
-            Intent intent = new Intent(ChooseActivity.this, StadiumActivityBlack.class);
-            stadiumActivityLauncher.launch(intent);
-        });
-
-        binding.cardStadiumSun.setOnClickListener(v -> {
-            Intent intent = new Intent(ChooseActivity.this, StadiumActivitySun.class);
-            stadiumActivityLauncher.launch(intent);
-        });
+        // การ์ดสนามกีฬา
+        binding.cardStadium1.setOnClickListener(v -> startActivity(new Intent(ChooseActivity.this, StadiumActivity1.class)));
+        binding.cardStadium2.setOnClickListener(v -> startActivity(new Intent(ChooseActivity.this, StadiumActivity2.class)));
+        binding.cardStadiumBlack.setOnClickListener(v -> startActivity(new Intent(ChooseActivity.this, StadiumActivityBlack.class)));
+        binding.cardStadiumSun.setOnClickListener(v -> startActivity(new Intent(ChooseActivity.this, StadiumActivitySun.class)));
     }
 
     private void goToLoginActivity() {

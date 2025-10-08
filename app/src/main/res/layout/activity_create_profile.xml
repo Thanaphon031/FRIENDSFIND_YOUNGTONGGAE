@@ -35,7 +35,7 @@
                     android:id="@+id/create_title"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="CreateProfile"
+                    android:text="สร้างโปรไฟล์"
                     android:textSize="36sp"
                     android:textAlignment="center"
                     android:textStyle="bold"
@@ -64,7 +64,7 @@
                         android:layout_height="wrap_content"
                         android:layout_width="wrap_content"
                         android:id="@+id/nickname_title"
-                        android:text="Nickname:"
+                        android:text="ชื่อเล่น:"
                         android:textSize="18sp"
                         android:textColor="@color/black"
                         android:layout_gravity="center_vertical"/>
@@ -89,7 +89,7 @@
                         android:id="@+id/age_title"
                         android:layout_height="wrap_content"
                         android:layout_width="wrap_content"
-                        android:text="Age:"
+                        android:text="อายุ:"
                         android:textSize="18sp"
                         android:textColor="@color/black"
                         android:layout_gravity="center_vertical"/>
@@ -115,7 +115,7 @@
                         android:id="@+id/gender_title"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Gender:"
+                        android:text="เพศ:"
                         android:textSize="18sp"
                         android:textColor="@color/black"/>
 
@@ -132,7 +132,7 @@
                             style="@style/BlackRadioButton"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Male"
+                            android:text="ชาย"
                             android:layout_marginEnd="16dp"/>
 
                         <RadioButton
@@ -140,7 +140,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             style="@style/BlackRadioButton"
-                            android:text="Female"/>
+                            android:text="หญิง"/>
                     </RadioGroup>
                 </LinearLayout>
 
@@ -155,7 +155,7 @@
                         android:id="@+id/status_title"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Status:"
+                        android:text="สถานะ:"
                         android:textSize="18sp"
                         android:textColor="@color/black"/>
 
@@ -172,7 +172,7 @@
                             style="@style/BlackRadioButton"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Student"
+                            android:text="นักศึกษา"
                             android:layout_marginEnd="16dp"/>
 
                         <RadioButton
@@ -180,7 +180,7 @@
                             style="@style/BlackRadioButton"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="General Public"/>
+                            android:text="บุคคลทั่วไป"/>
                     </RadioGroup>
                 </LinearLayout>
 
@@ -197,7 +197,7 @@
                         android:id="@+id/major_title"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Major:"
+                        android:text="สาขา:"
                         android:textSize="18sp"
                         android:textColor="@color/black"
                         android:layout_gravity="center_vertical"/>
@@ -209,7 +209,7 @@
                         android:layout_weight="1"
                         android:layout_marginStart="8dp"
                         android:textColor="@color/black"
-                        android:hint="Enter your major"/>
+                        android:hint="กรุณาใส่สาขา"/>
                 </LinearLayout>
 
                 <LinearLayout
@@ -225,7 +225,7 @@
                         android:id="@+id/occupation_title"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Occupation:"
+                        android:text="อาชีพ:"
                         android:textSize="18sp"
                         android:textColor="@color/black"
                         android:layout_gravity="center_vertical"/>
@@ -237,7 +237,7 @@
                         android:layout_weight="1"
                         android:layout_marginStart="8dp"
                         android:textColor="@color/black"
-                        android:hint="Enter your occupation"/>
+                        android:hint="กรุณาใส่อาชีพ"/>
                 </LinearLayout>
 
                 <Button

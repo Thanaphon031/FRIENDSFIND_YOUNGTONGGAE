@@ -4,7 +4,7 @@ import android.app.Activity;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
-import android.util.Base64;
+import android.util.Log;
 import android.view.View;
 import android.widget.RadioButton;
 import android.widget.Toast;
@@ -16,6 +16,12 @@ import androidx.appcompat.app.AppCompatActivity;
 
 import com.bumptech.glide.Glide;
 import com.example.appfiendsfind.databinding.ActivityEditProfileBinding;
+
+// ผมจะยึดตามโค้ดเดิมของจ่าที่ใช้ MediaManager นะครับ
+import com.cloudinary.android.MediaManager;
+import com.cloudinary.android.callback.ErrorInfo;
+import com.cloudinary.android.callback.UploadCallback;
+
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.database.DataSnapshot;
@@ -24,22 +30,8 @@ import com.google.firebase.database.DatabaseReference;
 import com.google.firebase.database.FirebaseDatabase;
 import com.google.firebase.database.ValueEventListener;
 
-import org.json.JSONObject;
-
-import java.io.ByteArrayOutputStream;
-import java.io.IOException;
-import java.io.InputStream;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.Objects;
-
-import okhttp3.Call;
-import okhttp3.Callback;
-import okhttp3.FormBody;
-import okhttp3.OkHttpClient;
-import okhttp3.Request;
-import okhttp3.RequestBody;
-import okhttp3.Response;
 
 public class EditProfileActivity extends AppCompatActivity {
 
@@ -47,14 +39,17 @@ public class EditProfileActivity extends AppCompatActivity {
     private FirebaseAuth mAuth;
     private DatabaseReference userRef;
     private Uri selectedImageUri;
-    private String currentImageUrl;
+    private String currentImageUri; // ชื่อฟิลด์ใน Firebase คือ "imageUri"
 
     private final ActivityResultLauncher<Intent> imagePickerLauncher = registerForActivityResult(
             new ActivityResultContracts.StartActivityForResult(),
             result -> {
-                if (result.getResultCode() == Activity.RESULT_OK && result.getData() != null) {
+                if (result.getResultCode() == Activity.RESULT_OK && result.getData() != null && result.getData().getData() != null) {
                     selectedImageUri = result.getData().getData();
-                    Glide.with(this).load(selectedImageUri).circleCrop().into(binding.imgProfile);
+                    Glide.with(this)
+                            .load(selectedImageUri)
+                            .circleCrop()
+                            .into(binding.imgProfile);
                 }
             }
     );
@@ -69,234 +64,236 @@ public class EditProfileActivity extends AppCompatActivity {
         FirebaseUser currentUser = mAuth.getCurrentUser();
 
         if (currentUser == null) {
-            Toast.makeText(this, "Please login first", Toast.LENGTH_SHORT).show();
-            finish();
+            Toast.makeText(this, "กรุณาเข้าสู่ระบบก่อน", Toast.LENGTH_SHORT).show();
+            goToLoginActivity();
             return;
         }
 
         userRef = FirebaseDatabase.getInstance().getReference("Users").child(currentUser.getUid());
 
         loadCurrentProfileData();
-
-        binding.imgProfile.setOnClickListener(v -> openImagePicker()); // ปุ่มเปลี่ยนรูป
-        binding.btnSaveChanges.setOnClickListener(v -> saveProfileChanges()); // ปุ่มบันทึก
-        binding.btnBack.setOnClickListener(view -> onBackPressed()); // ปุ่มย้อนกลับ
-        binding.btnLogout.setOnClickListener(v -> logoutUser()); // ปุ่ม Logout
+        setupClickListeners();
     }
 
+    private void setupClickListeners() {
+        binding.imgProfile.setOnClickListener(v -> openImagePicker());
+        binding.tvChangePhoto.setOnClickListener(v -> openImagePicker());
+        binding.btnSaveChanges.setOnClickListener(v -> saveProfileChanges());
+        binding.btnBack.setOnClickListener(view -> finish());
+        binding.btnLogout.setOnClickListener(v -> logoutUser());
+    }
+
+    private void saveProfileChanges() {
+        String nickname = binding.etNickname.getText().toString().trim();
+        String age = binding.etAge.getText().toString().trim();
+        int selectedGenderId = binding.rgGender.getCheckedRadioButtonId();
+
+        if (nickname.isEmpty() || age.isEmpty() || selectedGenderId == -1) {
+            Toast.makeText(this, "กรุณากรอกข้อมูลให้ครบถ้วน", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        setLoading(true);
+
+        if (selectedImageUri != null) {
+            // ใช้ uploadToCloudinary เดิมของจ่า
+            uploadToCloudinary(selectedImageUri);
+        } else {
+            // ถ้าไม่มีการเลือกรูปใหม่ ให้ใช้ URL รูปเดิม (currentImageUri)
+            updateProfileData(currentImageUri);
+        }
+    }
+
+    // ฟังก์ชัน uploadToCloudinary เดิมของจ่า (ไม่มีการเปลี่ยนแปลง)
+    private void uploadToCloudinary(Uri imageUri) {
+        MediaManager.get().upload(imageUri)
+                .unsigned("ml_default")
+                .callback(new UploadCallback() {
+                    @Override
+                    public void onSuccess(String requestId, Map resultData) {
+                        String newImageUri = (String) resultData.get("secure_url");
+                        updateProfileData(newImageUri);
+                    }
+
+                    @Override
+                    public void onError(String requestId, ErrorInfo error) {
+                        Log.e("Cloudinary", "Upload error: " + error.getDescription());
+                        setLoading(false);
+                        Toast.makeText(EditProfileActivity.this, "เกิดข้อผิดพลาดในการอัปโหลดรูปภาพ", Toast.LENGTH_LONG).show();
+                    }
+
+                    @Override public void onStart(String requestId) {}
+                    @Override public void onProgress(String requestId, long bytes, long totalBytes) {}
+                    @Override public void onReschedule(String requestId, ErrorInfo error) {}
+                }).dispatch();
+    }
+
+    // =======================================================
+    // =====    ฟังก์ชัน updateProfileData ที่แก้ไขแล้ว    =====
+    // =======================================================
+    private void updateProfileData(String imageUri) {
+        String gender;
+        if (binding.rbMale.isChecked()) {
+            gender = "Male";
+        } else if (binding.rbFemale.isChecked()) {
+            gender = "Female";
+        } else {
+            setLoading(false);
+            Toast.makeText(this, "กรุณาเลือกเพศ", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        Map<String, Object> profileUpdates = new HashMap<>();
+        profileUpdates.put("nickname", binding.etNickname.getText().toString().trim());
+
+        // บันทึกอายุเป็น String เหมือนเดิม ตามโค้ดเดิมของจ่า
+        profileUpdates.put("age", binding.etAge.getText().toString().trim());
+        profileUpdates.put("gender", gender);
+
+        // vvvvvvvvvv [ จุดแก้ไขที่สำคัญ: ใช้ key "imageUri" เหมือนเดิม ] vvvvvvvvvv
+        profileUpdates.put("imageUri", imageUri);
+        // ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+        // vvvvvvvvvv [ จุดแก้ไขที่สำคัญ: เช็คสถานะจาก UI ที่มองเห็น ] vvvvvvvvvv
+        // ถ้าช่อง major มองเห็นได้ แสดงว่าเป็น Student
+        if (binding.etMajor.getVisibility() == View.VISIBLE) {
+            profileUpdates.put("status", "Student"); // <-- บันทึกสถานะที่ถูกต้อง
+            profileUpdates.put("major", binding.etMajor.getText().toString().trim());
+        }
+        // ถ้าช่อง occupation มองเห็นได้ แสดงว่าเป็น General Public
+        else if (binding.etOccupation.getVisibility() == View.VISIBLE) {
+            profileUpdates.put("status", "General Public"); // <-- บันทึกสถานะที่ถูกต้อง
+            profileUpdates.put("occupation", binding.etOccupation.getText().toString().trim());
+        }
+        // ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+        userRef.updateChildren(profileUpdates).addOnCompleteListener(task -> {
+            setLoading(false);
+            if (task.isSuccessful()) {
+                Toast.makeText(this, "บันทึกข้อมูลสำเร็จ!", Toast.LENGTH_SHORT).show();
+                finish();
+            } else {
+                Toast.makeText(this, "บันทึกข้อมูลล้มเหลว", Toast.LENGTH_SHORT).show();
+                Log.e("FirebaseUpdate", "Failed to update profile", task.getException());
+            }
+        });
+    }
+
+
+    // =========================================================
+    // =====    ฟังก์ชัน loadCurrentProfileData ที่แก้ไขแล้ว    =====
+    // =========================================================
     private void loadCurrentProfileData() {
         setLoading(true);
         userRef.addListenerForSingleValueEvent(new ValueEventListener() {
             @Override
             public void onDataChange(@NonNull DataSnapshot snapshot) {
-                if (snapshot.exists()) {
-                    binding.etNickname.setText(snapshot.child("nickname").getValue(String.class));
-                    binding.etAge.setText(snapshot.child("age").getValue(String.class));
+                try {
+                    if (isFinishing() || isDestroyed()) { return; }
 
-                    String gender = snapshot.child("gender").getValue(String.class);
-                    if ("Male".equals(gender)) {
-                        binding.rbMale.setChecked(true);
-                    } else if ("Female".equals(gender)) {
-                        binding.rbFemale.setChecked(true);
-                    }
+                    if (snapshot.exists()) {
+                        User user = snapshot.getValue(User.class);
+                        if (user != null) {
+                            binding.etNickname.setText(user.getNickname());
 
-                    String status = snapshot.child("status").getValue(String.class);
-                    binding.tvStatus.setText(status);
+                            // vvvvvvvvvvvvv [ จุดแก้ไขที่ 1: แก้บั๊กแอปเด้งตอนแสดงผลอายุ ] vvvvvvvvvvvvv
+                            // user.getAge() เป็น String อยู่แล้วในโค้ดเดิมของจ่า ไม่ต้องแปลง
+                            binding.etAge.setText(user.getAge());
+                            // ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-                    if ("Student".equals(status)) {
-                        binding.etMajor.setVisibility(View.VISIBLE);
-                        binding.etOccupation.setVisibility(View.GONE);
-                        binding.etMajor.setText(snapshot.child("major").getValue(String.class));
-                    } else if ("General Public".equals(status)) {
-                        binding.etMajor.setVisibility(View.GONE);
-                        binding.etOccupation.setVisibility(View.VISIBLE);
-                        binding.etOccupation.setText(snapshot.child("occupation").getValue(String.class));
+                            // vvvvvvvvvvvvv [ จุดแก้ไขที่ 2: แปลสถานะเป็นภาษาไทย ] vvvvvvvvvvvvv
+                            String statusFromDb = user.getStatus();
+                            String statusDisplay;
+                            if ("Student".equals(statusFromDb)) {
+                                statusDisplay = "นักศึกษา";
+                            } else if ("General Public".equals(statusFromDb)) {
+                                statusDisplay = "บุคคลทั่วไป";
+                            } else {
+                                statusDisplay = "ไม่ระบุ";
+                            }
+                            binding.tvStatus.setText(statusDisplay); // <<< แสดงผลเป็นภาษาไทย
+                            // ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+                            if (user.getGender() != null) {
+                                if ("Male".equals(user.getGender())) {
+                                    binding.rbMale.setChecked(true);
+                                } else if ("Female".equals(user.getGender())) {
+                                    binding.rbFemale.setChecked(true);
+                                }
+                            }
+
+                            // vvvvvvvvvv [ จุดแก้ไขที่สำคัญ: ใช้ key "getImageUri" เหมือนเดิม ] vvvvvvvvvv
+                            currentImageUri = user.getImageUri();
+                            // ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                            Glide.with(EditProfileActivity.this)
+                                    .load(currentImageUri)
+                                    .circleCrop()
+                                    .placeholder(R.drawable.baseline_account_circle_24)
+                                    .error(R.drawable.baseline_account_circle_24)
+                                    .into(binding.imgProfile);
+
+                            // ใช้ statusFromDb (ภาษาอังกฤษ) ในการควบคุม UI (โค้ดส่วนนี้ถูกต้องอยู่แล้ว)
+                            if ("Student".equals(statusFromDb)) {
+                                binding.etMajor.setVisibility(View.VISIBLE);
+                                binding.etOccupation.setVisibility(View.GONE);
+                                binding.etMajor.setText(user.getMajor());
+                            } else if ("General Public".equals(statusFromDb)) {
+                                binding.etMajor.setVisibility(View.GONE);
+                                binding.etOccupation.setVisibility(View.VISIBLE);
+                                binding.etOccupation.setText(user.getOccupation());
+                            } else {
+                                binding.etMajor.setVisibility(View.GONE);
+                                binding.etOccupation.setVisibility(View.GONE);
+                            }
+                        }
                     } else {
-                        binding.etMajor.setVisibility(View.GONE);
-                        binding.etOccupation.setVisibility(View.GONE);
+                        Toast.makeText(EditProfileActivity.this, "ไม่พบข้อมูลโปรไฟล์", Toast.LENGTH_LONG).show();
+                        finish();
                     }
-
-                    currentImageUrl = snapshot.child("imageUri").getValue(String.class);
-                    if (currentImageUrl != null && !currentImageUrl.isEmpty()) {
-                        Glide.with(EditProfileActivity.this)
-                                .load(currentImageUrl)
-                                .circleCrop()
-                                .placeholder(R.drawable.baseline_account_circle_24)
-                                .into(binding.imgProfile);
-                    }
+                } finally {
+                    setLoading(false);
                 }
-                setLoading(false);
             }
 
             @Override
             public void onCancelled(@NonNull DatabaseError error) {
-                Toast.makeText(EditProfileActivity.this, "Failed to load data.", Toast.LENGTH_SHORT).show();
-                setLoading(false);
+                try {
+                    if (isFinishing() || isDestroyed()) { return; }
+                    Log.e("FirebaseLoad", "Failed to load profile: " + error.getMessage());
+                    Toast.makeText(EditProfileActivity.this, "ไม่สามารถโหลดข้อมูลโปรไฟล์ได้", Toast.LENGTH_SHORT).show();
+                } finally {
+                    setLoading(false);
+                }
             }
         });
     }
 
     private void openImagePicker() {
-        Intent intent = new Intent(Intent.ACTION_PICK);
+        Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
         intent.setType("image/*");
         imagePickerLauncher.launch(intent);
     }
 
-    private void saveProfileChanges() {
-        if (selectedImageUri != null) {
-            uploadImageToImgBB(selectedImageUri);
-        } else {
-            updateProfileData(currentImageUrl);
-        }
-    }
-
-    // ==================== โค้ดส่วนที่แก้ไข ====================
-    /**
-     * อัปโหลดรูปภาพไปที่ ImgBB
-     */
-    private void uploadImageToImgBB(Uri imageUri) {
-        setLoading(true);
-        try (InputStream inputStream = getContentResolver().openInputStream(imageUri)) {
-            if (inputStream == null) {
-                Toast.makeText(this, "Cannot open image file", Toast.LENGTH_SHORT).show();
-                setLoading(false);
-                return;
-            }
-
-            // ใช้วิธีที่เสถียรกว่าในการอ่านข้อมูลรูปภาพ
-            byte[] imageData = getBytes(inputStream);
-            String base64Image = Base64.encodeToString(imageData, Base64.DEFAULT);
-
-            OkHttpClient client = new OkHttpClient();
-            RequestBody requestBody = new FormBody.Builder()
-                    .add("key", "e42cacd8b5e4e62de99a22a333a2abee") // **สำคัญ:** ถ้ายังเจอปัญหา ให้เปลี่ยนเป็น API Key ของคุณเอง
-                    .add("image", base64Image)
-                    .build();
-
-            Request request = new Request.Builder()
-                    .url("https://api.imgbb.com/1/upload")
-                    .post(requestBody)
-                    .build();
-
-            client.newCall(request).enqueue(new Callback() {
-                @Override
-                public void onFailure(@NonNull Call call, @NonNull IOException e) {
-                    runOnUiThread(() -> {
-                        Toast.makeText(EditProfileActivity.this, "Image upload failed: " + e.getMessage(), Toast.LENGTH_LONG).show();
-                        setLoading(false);
-                    });
-                }
-
-                @Override
-                public void onResponse(@NonNull Call call, @NonNull Response response) throws IOException {
-                    if (response.isSuccessful()) {
-                        try {
-                            String responseBody = Objects.requireNonNull(response.body()).string();
-                            JSONObject json = new JSONObject(responseBody);
-                            String imageUrl = json.getJSONObject("data").getString("url");
-                            runOnUiThread(() -> updateProfileData(imageUrl));
-                        } catch (Exception e) {
-                            runOnUiThread(() -> {
-                                Toast.makeText(EditProfileActivity.this, "Failed to parse image URL.", Toast.LENGTH_SHORT).show();
-                                setLoading(false);
-                            });
-                        }
-                    } else {
-                        runOnUiThread(() -> {
-                            Toast.makeText(EditProfileActivity.this, "Image upload failed: " + response.message(), Toast.LENGTH_LONG).show();
-                            setLoading(false);
-                        });
-                    }
-                }
-            });
-
-        } catch (IOException e) {
-            Toast.makeText(this, "Failed to read image file.", Toast.LENGTH_SHORT).show();
-            setLoading(false);
-        }
-    }
-
-    /**
-     * เมธอดใหม่สำหรับอ่าน InputStream ทั้งหมดมาเก็บใน byte array
-     */
-    private byte[] getBytes(InputStream inputStream) throws IOException {
-        ByteArrayOutputStream byteBuffer = new ByteArrayOutputStream();
-        int bufferSize = 1024;
-        byte[] buffer = new byte[bufferSize];
-
-        int len;
-        while ((len = inputStream.read(buffer)) != -1) {
-            byteBuffer.write(buffer, 0, len);
-        }
-        return byteBuffer.toByteArray();
-    }
-
-    private void updateProfileData(String imageUrl) {
-        setLoading(true);
-        String nickname = binding.etNickname.getText().toString().trim();
-        String age = binding.etAge.getText().toString().trim();
-        RadioButton selectedGenderButton = findViewById(binding.rgGender.getCheckedRadioButtonId());
-        String gender = selectedGenderButton != null ? selectedGenderButton.getText().toString() : "";
-
-        if (nickname.isEmpty() || age.isEmpty() || gender.isEmpty()) {
-            Toast.makeText(this, "Please fill all required fields", Toast.LENGTH_SHORT).show();
-            setLoading(false);
-            return;
-        }
-
-        Map<String, Object> profileUpdates = new HashMap<>();
-        profileUpdates.put("nickname", nickname);
-        profileUpdates.put("age", age);
-        profileUpdates.put("gender", gender);
-        profileUpdates.put("imageUri", imageUrl);
-
-        String currentStatus = binding.tvStatus.getText().toString();
-        if ("Student".equals(currentStatus)) {
-            profileUpdates.put("major", binding.etMajor.getText().toString().trim());
-        } else if ("General Public".equals(currentStatus)) {
-            profileUpdates.put("occupation", binding.etOccupation.getText().toString().trim());
-        }
-
-        userRef.updateChildren(profileUpdates).addOnCompleteListener(task -> {
-            if (task.isSuccessful()) {
-                Toast.makeText(this, "Profile updated successfully!", Toast.LENGTH_SHORT).show();
-                Intent intent = new Intent(EditProfileActivity.this, HomeActivity.class);
-                intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_NEW_TASK);
-                startActivity(intent);
-                finish();
-            } else {
-                Toast.makeText(this, "Failed to update profile.", Toast.LENGTH_SHORT).show();
-            }
-            setLoading(false);
-        });
-    }
-
     private void setLoading(boolean isLoading) {
-        binding.progressBar.setVisibility(isLoading ? View.VISIBLE : View.GONE);
-        binding.btnSaveChanges.setEnabled(!isLoading);
+        if (isLoading) {
+            binding.progressBar.setVisibility(View.VISIBLE);
+            binding.contentScrollView.setVisibility(View.GONE);
+        } else {
+            binding.progressBar.setVisibility(View.GONE);
+            binding.contentScrollView.setVisibility(View.VISIBLE);
+        }
     }
 
-    /**
-     * ทำการ Logout ผู้ใช้ออกจากระบบ
-     */
     private void logoutUser() {
-        // Sign out จาก Firebase Authentication
         mAuth.signOut();
+        Toast.makeText(this, "ออกจากระบบแล้ว", Toast.LENGTH_SHORT).show();
+        goToLoginActivity();
+    }
 
-        // แสดงข้อความว่า Logout สำเร็จ
-        Toast.makeText(this, "Logged out successfully", Toast.LENGTH_SHORT).show();
-
-        // สร้าง Intent เพื่อกลับไปยังหน้า Login (MainActivity)
-        Intent intent = new Intent(EditProfileActivity.this, MainActivity.class);
-
-        // เคลียร์ Activity ทั้งหมดที่เคยเปิดมาก่อนหน้า
-        // เพื่อป้องกันไม่ให้ผู้ใช้กด "Back" กลับมาได้หลัง Logout
+    private void goToLoginActivity() {
+        Intent intent = new Intent(this, LoginActivity.class);
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
-
-        // เริ่ม Activity ใหม่
         startActivity(intent);
-
-        // ปิดหน้าปัจจุบัน
         finish();
     }
 }

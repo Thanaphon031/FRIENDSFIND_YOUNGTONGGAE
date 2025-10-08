@@ -1,8 +1,39 @@
 <?xml version="1.0" encoding="utf-8"?>
 <network-security-config>
+    <!--
+    =========================================================================================
+    กฎข้อที่ 1: ตั้งค่าพื้นฐาน (Base Config)
+    - cleartextTrafficPermitted="true" : อนุญาตการเชื่อมต่อแบบ HTTP ที่ไม่เข้ารหัส
+      (เผื่อไว้สำหรับบางกรณี แต่ปกติ Firebase/Cloudinary จะใช้ HTTPS)
+    - trust-anchors : บอกให้แอปเชื่อถือ Certificate มาตรฐานที่มาจากระบบ Android
+      ซึ่งจำเป็นมากสำหรับการเชื่อมต่อแบบ HTTPS ให้สำเร็จ
+    =========================================================================================
+    -->
     <base-config cleartextTrafficPermitted="true">
         <trust-anchors>
             <certificates src="system" />
-        </trust-anchors></base-config>
+        </trust-anchors>
+    </base-config>
+
+    <!--
+    =========================================================================================
+    กฎข้อที่ 2: ตั้งค่าเฉพาะโดเมน (Domain Config)
+    - เป็นการ "Whitelist" หรือการประกาศอย่างชัดเจนว่าให้แอปนี้
+      เชื่อมต่อกับโดเมนเหล่านี้ได้อย่างอิสระและปลอดภัย
+    - includeSubdomains="true" : หมายความว่ารวมถึงโดเมนย่อยทั้งหมดด้วย
+      (เช่น api.cloudinary.com, res.cloudinary.com)
+    =========================================================================================
+    -->
+    <domain-config cleartextTrafficPermitted="true">
+        <!-- อนุญาตโดเมนของ Cloudinary สำหรับการอัปโหลดและแสดงผลรูปภาพ -->
+        <domain includeSubdomains="true">cloudinary.com</domain>
+
+        <!-- อนุญาตโดเมนหลักๆ ของ Google Services และ Firebase -->
+        <domain includeSubdomains="true">google.com</domain>
+        <domain includeSubdomains="true">googleapis.com</domain>
+        <domain includeSubdomains="true">firebaseio.com</domain>
+        <domain includeSubdomains="true">cloudfunctions.net</domain>
+        <domain includeSubdomains="true">firebasestorage.googleapis.com</domain>
+    </domain-config>
+
 </network-security-config>
-    

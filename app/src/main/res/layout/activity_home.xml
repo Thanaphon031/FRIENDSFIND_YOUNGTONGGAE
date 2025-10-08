@@ -84,7 +84,7 @@
             app:layout_constraintBottom_toBottomOf="parent"/>
     </androidx.constraintlayout.widget.ConstraintLayout>
 
-    <!-- 2. พื้นหลังสีขาวยาวสุดจอ (ไม่มีการเปลี่ยนแปลง) -->
+    <!-- 2. พื้นหลังสีขาวยาวสุดจอ -->
     <View
         android:id="@+id/white_background_view"
         android:layout_width="0dp"
@@ -95,242 +95,147 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent" />
 
-    <!-- 3. ข้อความต้อนรับ (จะถูกซ่อนเมื่อมีกิจกรรม) -->
-    <TextView
-        android:id="@+id/tv_welcome_home"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:text="กรุณาเลือกกิจกรรม"
-        android:textSize="20sp"
-        android:visibility="visible"
+
+    <!-- 3. ส่วนเนื้อหาหลัก -->
+    <androidx.constraintlayout.widget.ConstraintLayout
+        android:id="@+id/main_content_area"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
         app:layout_constraintTop_toBottomOf="@id/header_layout"
         app:layout_constraintBottom_toTopOf="@id/bottom_bar_card"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"/>
+        app:layout_constraintEnd_toEndOf="parent">
 
-
-    <!-- ================================================================ -->
-    <!-- ********  4. การ์ดแสดงกิจกรรมที่เลือก (Layout แก้ไขล่าสุด)  ******** -->
-    <!-- ================================================================ -->
-    <androidx.constraintlayout.widget.ConstraintLayout
-        android:id="@+id/groupStadiumInfo"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="16dp"
-        android:layout_marginTop="16dp"
-        android:layout_marginEnd="16dp"
-        android:background="@drawable/white_rounded_background"
-        android:elevation="4dp"
-        android:paddingBottom="16dp"
-        android:visibility="gone"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/header_layout"
-        tools:visibility="visible">
-
-        <!-- ============== ส่วนกลาง: รูปและชื่อสนาม ============== -->
-        <ImageView
-            android:id="@+id/imgSelectedStadium"
-            android:layout_width="0dp"
-            android:layout_height="120dp"
-            android:scaleType="centerCrop"
-            app:layout_constraintTop_toTopOf="parent"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintEnd_toEndOf="parent"
-            tools:src="@drawable/stadium1" />
-
+        <!-- ข้อความต้อนรับ (จะอยู่ตรงกลางเมื่อไม่มีกิจกรรม) -->
         <TextView
-            android:id="@+id/tvSelectedStadiumName"
+            android:id="@+id/tv_welcome_home"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:textColor="@color/dark_green_frame"
-            android:textSize="18sp"
-            android:textStyle="bold"
-            app:layout_constraintTop_toBottomOf="@id/imgSelectedStadium"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintEnd_toEndOf="parent"
-            tools:text="ศูนย์กีฬาในร่ม 1" />
-
-        <!-- เส้นแบ่งแนวนอน -->
-        <View
-            android:id="@+id/horizontal_divider"
-            android:layout_width="0dp"
-            android:layout_height="1dp"
-            android:layout_marginTop="16dp"
-            android:layout_marginStart="16dp"
-            android:layout_marginEnd="16dp"
-            android:background="#EEEEEE"
-            app:layout_constraintTop_toBottomOf="@id/tvSelectedStadiumName"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintEnd_toEndOf="parent" />
-
-        <!-- Guideline แบ่งครึ่งซ้ายขวา -->
-        <androidx.constraintlayout.widget.Guideline
-            android:id="@+id/guideline_center"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            app:layout_constraintGuide_percent="0.5" />
-
-
-        <!-- ============== พื้นหลังสีเขียวขอบมน คลุมทั้งหมด (แก้ไขแล้ว) ============== -->
-        <View
-            android:id="@+id/full_background"
-            android:layout_width="0dp"
-            android:layout_height="0dp"
-            android:background="@drawable/pastel_green_rounded_bg"
-            android:layout_marginStart="16dp"
-            android:layout_marginEnd="16dp"
-            android:layout_marginTop="8dp"
-            app:layout_constraintTop_toBottomOf="@id/horizontal_divider"
+            android:text="กรุณาเลือกกิจกรรม"
+            android:textSize="20sp"
+            android:visibility="visible"
+            tools:visibility="gone"
+            app:layout_constraintTop_toTopOf="parent"
             app:layout_constraintBottom_toBottomOf="parent"
             app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintEnd_toEndOf="parent"
-            />
+            app:layout_constraintEnd_toEndOf="parent"/>
 
+        <!-- ส่วนแสดงการ์ดกิจกรรมทั้งหมด -->
+        <androidx.core.widget.NestedScrollView
+            android:id="@+id/activity_scroll_view"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:visibility="gone"
+            tools:visibility="visible"
+            app:layout_constraintTop_toTopOf="parent"
+            app:layout_constraintBottom_toBottomOf="parent">
 
-        <!-- ============== ฝั่งซ้าย: ข้อมูลโปรไฟล์ ============== -->
-        <com.google.android.material.imageview.ShapeableImageView
-            android:id="@+id/imgProfileInCard"
-            android:layout_width="50dp"
-            android:layout_height="50dp"
-            android:layout_marginTop="16dp"
-            android:scaleType="centerCrop"
-            android:elevation="2dp"
-            app:layout_constraintEnd_toStartOf="@id/guideline_center"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@id/horizontal_divider"
-            app:shapeAppearanceOverlay="@style/CircularShape"
-            tools:src="@drawable/baseline_account_circle_24" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingBottom="24dp">
 
-        <TextView
-            android:id="@+id/tvNicknameInCard"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:gravity="center"
-            android:textColor="@color/dark_green_frame"
-            android:textSize="14sp"
-            android:textStyle="bold"
-            android:layout_marginStart="8dp"
-            android:layout_marginEnd="8dp"
-            android:elevation="2dp"
-            app:layout_constraintEnd_toStartOf="@id/guideline_center"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@id/imgProfileInCard"
-            tools:text="ชื่อเล่น" />
+                <!-- การ์ดใหญ่ที่ครอบทุกอย่าง -->
+                <androidx.cardview.widget.CardView
+                    android:id="@+id/activity_details_card"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="16dp"
+                    android:layout_marginEnd="16dp"
+                    android:layout_marginTop="16dp"
+                    app:cardCornerRadius="12dp"
+                    app:cardElevation="4dp"
+                    app:cardBackgroundColor="@android:color/white">
 
-        <TextView
-            android:id="@+id/tvAgeInCard"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:gravity="center"
-            android:textSize="12sp"
-            android:layout_marginStart="8dp"
-            android:layout_marginEnd="8dp"
-            android:elevation="2dp"
-            app:layout_constraintEnd_toStartOf="@id/guideline_center"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@id/tvNicknameInCard"
-            tools:text="อายุ: 21" />
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:paddingBottom="16dp">
 
-        <TextView
-            android:id="@+id/tvMajorInCard"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:gravity="center"
-            android:textSize="12sp"
-            android:layout_marginStart="8dp"
-            android:layout_marginEnd="8dp"
-            android:elevation="2dp"
-            app:layout_constraintEnd_toStartOf="@id/guideline_center"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@id/tvAgeInCard"
-            tools:text="สาขา: Computer Engineering"
-            android:paddingBottom="4dp"/>
+                        <!-- รูปกิจกรรม -->
+                        <ImageView
+                            android:id="@+id/imgSelectedStadium"
+                            android:layout_width="match_parent"
+                            android:layout_height="150dp"
+                            android:scaleType="centerCrop"
+                            tools:src="@drawable/stadium1" />
 
+                        <!-- ชื่อกิจกรรม -->
+                        <TextView
+                            android:id="@+id/tvSelectedStadiumName"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_gravity="center_horizontal"
+                            android:layout_marginTop="12dp"
+                            android:textColor="@color/dark_green_frame"
+                            android:textSize="20sp"
+                            android:textStyle="bold"
+                            tools:text="ศูนย์กีฬาในร่ม 1" />
 
-        <!-- ============== ฝั่งขวา: ข้อมูลกิจกรรม ============== -->
-        <TextView
-            android:id="@+id/tvActivityTitle"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="16dp"
-            android:text="กิจกรรม:"
-            android:textSize="14sp"
-            android:textStyle="bold"
-            android:elevation="2dp"
-            app:layout_constraintStart_toEndOf="@id/guideline_center"
-            app:layout_constraintTop_toTopOf="@id/imgProfileInCard" />
+                        <!-- เส้นแบ่ง -->
+                        <View
+                            android:layout_width="match_parent"
+                            android:layout_height="1dp"
+                            android:layout_marginTop="16dp"
+                            android:layout_marginStart="16dp"
+                            android:layout_marginEnd="16dp"
+                            android:background="#EEEEEE" />
 
-        <TextView
-            android:id="@+id/tvActivityNameInCard"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
-            android:layout_marginEnd="8dp"
-            android:textSize="14sp"
-            android:elevation="2dp"
-            app:layout_constraintStart_toEndOf="@id/tvActivityTitle"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintTop_toTopOf="@id/tvActivityTitle"
-            tools:text="วอลเลย์บอล" />
+                        <!-- หัวข้อ ผู้เข้าร่วม -->
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="ผู้เข้าร่วม"
+                            android:textStyle="bold"
+                            android:textSize="18sp"
+                            android:layout_marginTop="12dp"
+                            android:layout_gravity="center_horizontal"
+                            android:textColor="@android:color/black" />
 
-        <TextView
-            android:id="@+id/tvDateTitle"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:text="วันที่:"
-            android:textSize="14sp"
-            android:textStyle="bold"
-            android:elevation="2dp"
-            app:layout_constraintStart_toStartOf="@id/tvActivityTitle"
-            app:layout_constraintTop_toBottomOf="@id/tvActivityNameInCard" />
+                        <!-- RecyclerView สำหรับแสดงรายชื่อผู้เข้าร่วม -->
+                        <androidx.recyclerview.widget.RecyclerView
+                            android:id="@+id/rvParticipants"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:nestedScrollingEnabled="false"
+                            android:clipToPadding="false"
+                            android:layout_marginTop="8dp"
+                            app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
+                            tools:listitem="@layout/item_activity_participant_card"
+                            tools:itemCount="5"/>
 
-        <TextView
-            android:id="@+id/tvDateInCard"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
-            android:layout_marginEnd="8dp"
-            android:textSize="14sp"
-            android:elevation="2dp"
-            app:layout_constraintStart_toEndOf="@id/tvDateTitle"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintTop_toTopOf="@id/tvDateTitle"
-            tools:text="26/10/2024" />
+                    </LinearLayout>
+                </androidx.cardview.widget.CardView>
 
-        <TextView
-            android:id="@+id/tvTimeTitle"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:text="เวลา:"
-            android:textSize="14sp"
-            android:textStyle="bold"
-            android:elevation="2dp"
-            app:layout_constraintStart_toStartOf="@id/tvDateTitle"
-            app:layout_constraintTop_toBottomOf="@id/tvDateInCard" />
+                <!-- ปุ่มออกจากกิจกรรมจะอยู่ที่นี่ ถูกต้องแล้ว -->
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnLeaveActivity"
+                    style="@style/Widget.MaterialComponents.Button.UnelevatedButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="24dp"
+                    android:layout_gravity="center_horizontal"
+                    android:paddingStart="24dp"
+                    android:paddingEnd="24dp"
+                    android:text="ออกจากกิจกรรม"
+                    android:textColor="@android:color/white"
+                    android:backgroundTint="#D32F2F"
+                    app:cornerRadius="20dp"
+                    app:icon="@drawable/baseline_delete_forever_24"
+                    app:iconTint="@android:color/white"
+                    app:iconGravity="textStart"
+                    app:iconPadding="12dp"
+                    android:visibility="gone"
+                    tools:visibility="visible" />
 
-        <TextView
-            android:id="@+id/tvTimeInCard"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
-            android:layout_marginEnd="8dp"
-            android:textSize="14sp"
-            android:elevation="2dp"
-            app:layout_constraintStart_toEndOf="@id/tvTimeTitle"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintTop_toTopOf="@id/tvTimeTitle"
-            tools:text="18:00 น." />
-
+            </LinearLayout>
+        </androidx.core.widget.NestedScrollView>
 
     </androidx.constraintlayout.widget.ConstraintLayout>
 
-    <!-- 5. เมนูบาร์ด้านล่าง (Bottom Bar) - (ไม่มีการเปลี่ยนแปลง) -->
+    <!-- 6. เมนูบาร์ด้านล่าง (Bottom Bar) -->
     <androidx.cardview.widget.CardView
         android:id="@+id/bottom_bar_card"
         android:layout_width="0dp"
@@ -343,6 +248,7 @@
         app:layout_constraintBottom_toTopOf="@id/bottom_green_line"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent">
+
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="match_parent"
@@ -350,7 +256,6 @@
             android:background="@color/dark_green_frame"
             android:gravity="center">
 
-            <!-- ปุ่มหน้าหลัก -->
             <LinearLayout
                 android:id="@+id/btnHome"
                 android:layout_width="0dp"
@@ -377,7 +282,6 @@
                     android:textSize="12sp" />
             </LinearLayout>
 
-            <!-- ปุ่มกิจกรรม -->
             <LinearLayout
                 android:id="@+id/btnActivities"
                 android:layout_width="0dp"
@@ -404,7 +308,6 @@
                     android:textSize="12sp" />
             </LinearLayout>
 
-            <!-- ปุ่มโปรไฟล์ -->
             <LinearLayout
                 android:id="@+id/btnProfile"
                 android:layout_width="0dp"
@@ -433,7 +336,7 @@
         </LinearLayout>
     </androidx.cardview.widget.CardView>
 
-    <!-- 6. เส้นสีเขียวด้านล่างสุด (ไม่มีการเปลี่ยนแปลง) -->
+    <!-- 7. เส้นสีเขียวด้านล่างสุด -->
     <View
         android:id="@+id/bottom_green_line"
         android:layout_width="0dp"

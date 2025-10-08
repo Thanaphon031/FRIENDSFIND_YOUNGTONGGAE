@@ -24,17 +24,18 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent">
 
+        <!-- vvvvvvvvvvvv จุดแก้ไขสำคัญ vvvvvvvvvvvv -->
         <ScrollView
+            android:id="@+id/content_scroll_view"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:fillViewport="true">
+            <!-- ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ -->
 
             <androidx.constraintlayout.widget.ConstraintLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:paddingBottom="32dp">
-
-                <!-- ==================== ส่วนที่แก้ไข: ImageView และ TextView ==================== -->
 
                 <ImageView
                     android:id="@+id/btn_back"
@@ -57,15 +58,13 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="32dp"
-                    android:text="Edit Your Profile"
+                    android:text="แก้ไขโปรไฟล์"
                     android:textColor="#1C1C1E"
                     android:textSize="28sp"
                     android:textStyle="bold"
                     app:layout_constraintEnd_toEndOf="parent"
                     app:layout_constraintStart_toStartOf="parent"
                     app:layout_constraintTop_toTopOf="parent" />
-
-                <!-- =========================================================================== -->
 
 
                 <com.google.android.material.imageview.ShapeableImageView
@@ -88,7 +87,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:text="Tap to change photo"
+                    android:text="แตะเพื่อเปลี่ยนรูปภาพ"
                     android:textColor="#555555"
                     app:layout_constraintEnd_toEndOf="parent"
                     app:layout_constraintStart_toStartOf="parent"
@@ -102,7 +101,7 @@
                     android:layout_marginStart="24dp"
                     android:layout_marginTop="24dp"
                     android:layout_marginEnd="24dp"
-                    android:hint="Nickname"
+                    android:hint="ชื่อเล่น"
                     android:inputType="textPersonName"
                     android:textColor="#000000"
                     android:textColorHint="#666666"
@@ -115,7 +114,7 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="16dp"
-                    android:hint="Age"
+                    android:hint="อายุ"
                     android:inputType="number"
                     android:textColor="#000000"
                     android:textColorHint="#666666"
@@ -137,7 +136,7 @@
                         android:id="@+id/rb_male"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Male"
+                        android:text="ชาย"
                         android:textColor="#333333" />
 
                     <RadioButton
@@ -145,7 +144,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginStart="16dp"
-                        android:text="Female"
+                        android:text="หญิง"
                         android:textColor="#333333" />
                 </RadioGroup>
 
@@ -156,7 +155,7 @@
                     android:layout_marginTop="16dp"
                     android:background="@drawable/disabled_field_background"
                     android:padding="12dp"
-                    android:text="Status"
+                    android:text="สถานะ"
                     android:textColor="#555555"
                     android:textSize="16sp"
                     app:layout_constraintEnd_toEndOf="@id/rg_gender"
@@ -176,7 +175,7 @@
                         android:id="@+id/et_major"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:hint="Major"
+                        android:hint="สาขา"
                         android:inputType="text"
                         android:textColor="#000000"
                         android:textColorHint="#666666"
@@ -187,7 +186,7 @@
                         android:id="@+id/et_occupation"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:hint="Occupation"
+                        android:hint="อาชีพ"
                         android:inputType="text"
                         android:textColor="#000000"
                         android:textColorHint="#666666"
@@ -203,7 +202,7 @@
                     android:minHeight="56dp"
                     android:paddingStart="32dp"
                     android:paddingEnd="32dp"
-                    android:text="Save Changes"
+                    android:text="บันทึกการเปลี่ยนแปลง"
                     android:textColor="@android:color/white"
                     android:textSize="18sp"
                     app:layout_constraintEnd_toEndOf="@id/dynamic_field_container"
@@ -218,7 +217,7 @@
                     android:layout_marginTop="16dp"
                     android:paddingStart="32dp"
                     android:paddingEnd="32dp"
-                    android:text="Logout"
+                    android:text="ออกจากระบบ"
                     android:textColor="#D32F2F"
                     app:layout_constraintEnd_toEndOf="@id/btn_save_changes"
                     app:layout_constraintStart_toStartOf="@id/btn_save_changes"
@@ -229,7 +228,6 @@
         </ScrollView>
     </com.google.android.material.card.MaterialCardView>
 
-    <!-- ProgressBar ถูกย้ายออกมานอก CardView เพื่อให้แสดงผลทับทุกอย่างได้ถูกต้อง -->
     <ProgressBar
         android:id="@+id/progress_bar"
         style="?android:attr/progressBarStyle"

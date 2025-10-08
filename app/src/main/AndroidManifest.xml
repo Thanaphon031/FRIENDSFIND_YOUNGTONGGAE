@@ -2,9 +2,12 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <!-- ขออนุญาตใช้ Internet (ถูกต้องแล้ว) -->
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- ส่วน Application หลัก (ถูกต้องแล้ว) -->
     <application
+        android:name=".MyApplication"
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
@@ -15,12 +18,17 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.AppFiendsfind"
         tools:targetApi="31">
+
+        <!-- Activity ทั้งหมดที่ประกาศไว้ (ถูกต้องแล้ว) -->
+        <activity
+            android:name=".ProfileActivity"
+            android:exported="false" />
         <activity
             android:name=".ChooseActivity"
             android:exported="false" />
         <activity
             android:name=".EditProfileActivity"
-            android:exported="false" /> <!-- Activity อื่นๆ ของคุณ -->
+            android:exported="false" />
         <activity
             android:name=".StadiumActivitySun"
             android:exported="false" />
@@ -44,7 +52,6 @@
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
-
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
